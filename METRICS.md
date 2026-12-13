@@ -14,6 +14,7 @@ Complete reference for all metrics exposed by the Dispatcharr Prometheus Exporte
 - [Client Connection Metrics](#client-connection-metrics)
 - [User Metrics](#user-metrics)
 - [Plugin Metrics](#plugin-metrics)
+- [Stream Usage Metrics](#stream-usage-metrics)
 
 ---
 
@@ -1114,6 +1115,72 @@ dispatcharr_plugin_info{key="dispatcharr_exporter",name="Dispatcharr Exporter",v
 **Type:** gauge  
 **Value:** Unix timestamp of the last manifest fetch for this repository  
 **Labels:** `name`, `is_official`
+
+---
+
+## Stream Usage Metrics
+
+*Optional metrics enabled via `include_stream_usage_stats`. The metrics below require Stream Usage 0.3.1 or later.*
+
+See [Stream Usage integration](INTEGRATIONS.md#stream-usage) for setup, byte metrics, and a cap alert example.
+
+### `dispatcharr_usage_watch_seconds_total`
+**Type:** counter\
+**Value:** Lifetime watch seconds\
+**Labels:** None
+
+**Description:** Total sampled watch time across viewers. Can be emitted when per-user and per-channel watch lists are omitted to limit snapshot size.
+
+### `dispatcharr_usage_user_watch_seconds_total`
+**Type:** counter\
+**Value:** Lifetime watch seconds\
+**Labels:**
+- `username` - Username or `other`
+
+**Description:** Sampled watch time by user for the pinned labels and the `other` group.
+
+### `dispatcharr_usage_channel_watch_seconds_total`
+**Type:** counter\
+**Value:** Lifetime watch seconds\
+**Labels:**
+- `channel` - Channel label or `other`
+
+**Description:** Sampled watch time by channel for the pinned labels and the `other` group.
+
+### `dispatcharr_usage_cap_bytes`
+**Type:** gauge\
+**Value:** Monthly cap in bytes\
+**Labels:** None
+
+**Description:** Configured monthly streaming usage cap. Emitted when the producer includes the cap block.
+
+### `dispatcharr_usage_cap_warn_bytes`
+**Type:** gauge\
+**Value:** Warning threshold in bytes\
+**Labels:** None
+
+**Description:** Usage threshold for the cap warning.
+
+### `dispatcharr_usage_cap_used_bytes`
+**Type:** gauge\
+**Value:** Month-to-date usage in bytes\
+**Labels:** None
+
+**Description:** Sampled bytes counted toward the cap for the configured direction or directions.
+
+### `dispatcharr_usage_cap_projected_bytes`
+**Type:** gauge\
+**Value:** Projected month-end usage in bytes\
+**Labels:** None
+
+**Description:** Estimated usage at the end of the plugin's calendar month. Omitted when the projection is unavailable.
+
+### `dispatcharr_usage_cap_state`
+**Type:** gauge\
+**Value:** Cap state code\
+**Labels:** None
+
+**Description:** `0` for ok, `1` for pace (projected to exceed the cap), `2` for warn (at or above the warning threshold), and `3` for over (at or above the cap).
 
 ---
 
