@@ -68,10 +68,38 @@ independently.
 | `dispatcharr_usage_channel_bytes_total{channel,direction}` | counter | Lifetime bytes by channel; top N and `other`. |
 | `dispatcharr_usage_period_bytes{period,direction}` | gauge | Rolling hour/week and calendar today/month bytes. |
 | `dispatcharr_usage_last_poll_timestamp_seconds` | gauge | Unix time of the latest poll. |
+| `dispatcharr_usage_watch_seconds_total` | counter | Lifetime sampled watch seconds. |
+| `dispatcharr_usage_user_watch_seconds_total{username}` | counter | Lifetime watch seconds by user (top N and `other`). |
+| `dispatcharr_usage_channel_watch_seconds_total{channel}` | counter | Lifetime watch seconds by channel (top N and `other`). |
+| `dispatcharr_usage_cap_bytes` | gauge | Configured monthly cap in bytes. |
+| `dispatcharr_usage_cap_warn_bytes` | gauge | Configured monthly warning threshold in bytes. |
+| `dispatcharr_usage_cap_used_bytes` | gauge | Sampled month-to-date bytes for the configured cap directions. |
+| `dispatcharr_usage_cap_projected_bytes` | gauge | Projected month-end usage in bytes, when available. |
+| `dispatcharr_usage_cap_state` | gauge | `0` ok, `1` pace, `2` warn, `3` over. |
 
 Sessions shorter than a poll can be missed. Redis counters may disappear before
 the next poll, so the numbers are estimates. Labels contain usernames only, never
 IPs or credentials.
+
+Watch-time and cap metrics require Stream Usage 0.3.1 or later. The plugin can
+omit per-user and per-channel watch lists to keep the snapshot within its size
+limit. A larger snapshot can also omit the watch total and cap block. Cap metrics
+require a configured monthly cap. The projection is available after the first
+24 hours of the plugin's calendar month. Cap usage estimates the traffic sampled
+by the plugin.
+
+This rule fires when usage is projected to exceed the cap, reaches the warning
+threshold, or reaches the cap itself.
+
+```yaml
+groups:
+  - name: dispatcharr-stream-usage
+    rules:
+      - alert: DispatcharrStreamUsageCap
+        expr: dispatcharr_usage_cap_state >= 1
+        annotations:
+          summary: 'Stream usage cap state {{ $value }} (1 pace, 2 warn, 3 over)'
+```
 
 ## Integrating
 

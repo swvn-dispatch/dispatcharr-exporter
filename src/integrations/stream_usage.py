@@ -63,9 +63,58 @@ def collect_metrics(context, writer):
     writer.gauge('dispatcharr_usage_last_poll_timestamp_seconds', 'Last Stream Usage poll Unix timestamp').add(timestamp)
     writer.separator()
 
+    watch = totals.get('watch')
+    if _is_nonnegative_int(watch):
+        writer.counter('dispatcharr_usage_watch_seconds_total', 'Lifetime sampled watch seconds').add(watch)
+    _collect_watch_list(writer, users.get('watch'), 'username',
+                        'dispatcharr_usage_user_watch_seconds_total', 'Lifetime sampled watch seconds by user')
+    _collect_watch_list(writer, channels.get('watch'), 'channel',
+                        'dispatcharr_usage_channel_watch_seconds_total', 'Lifetime sampled watch seconds by channel')
+    _collect_cap(writer, state.get('cap'))
+    writer.separator()
+
+
+def _is_nonnegative_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _collect_watch_list(writer, entries, label, name, help_text):
+    if not isinstance(entries, list) or len(entries) > 101:
+        return
+    if not all(isinstance(entry, dict) and isinstance(entry.get(label), str)
+               and _is_nonnegative_int(entry.get('seconds')) for entry in entries):
+        return
+
+    metric = writer.counter(name, help_text)
+    for entry in entries:
+        metric.add(entry['seconds'], [(label, entry[label])])
+
+
+def _collect_cap(writer, cap):
+    if not isinstance(cap, dict):
+        return
+    gauges = (
+        ('limit_bytes', 'dispatcharr_usage_cap_bytes', 'Monthly stream usage cap in bytes'),
+        ('warn_bytes', 'dispatcharr_usage_cap_warn_bytes', 'Monthly stream usage warning threshold in bytes'),
+        ('used_bytes', 'dispatcharr_usage_cap_used_bytes', 'Month-to-date sampled bytes counted toward the cap'),
+        ('state_code', 'dispatcharr_usage_cap_state', 'Monthly stream usage cap state (0 ok, 1 pace, 2 warn, 3 over)'),
+    )
+    if not all(_is_nonnegative_int(cap.get(key)) for key, _, _ in gauges) or cap['state_code'] > 3:
+        return
+    if 'projected_bytes' not in cap:
+        return
+    projected = cap['projected_bytes']
+    if projected is not None and not _is_nonnegative_int(projected):
+        return
+
+    for key, name, help_text in gauges:
+        writer.gauge(name, help_text).add(cap[key])
+    if projected is not None:
+        writer.gauge('dispatcharr_usage_cap_projected_bytes', 'Projected month-end stream usage in bytes').add(projected)
+
 
 INTEGRATION = Integration(
     name='Stream Usage',
-    description='Include lifetime and period streaming byte totals from the Stream Usage plugin.',
+    description='Include streaming byte totals, watch time, and monthly cap metrics from the Stream Usage plugin.',
     collect_metrics=collect_metrics,
 )
