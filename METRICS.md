@@ -831,6 +831,16 @@ dispatcharr_profile_max_connections{profile_id="3",profile_name="Default",accoun
 dispatcharr_profile_connection_usage{profile_id="3",profile_name="Default",account_name="Provider A"} 0.5
 ```
 
+### `dispatcharr_profile_days_to_expiry`
+**Type:** gauge\
+**Value:** Whole days remaining until expiry\
+**Labels:**
+- `profile_id` - Profile database ID
+- `profile_name` - Profile name
+- `account_name` - M3U account name
+
+**Description:** Days until the XC profile expires. A value of `0` means the profile has expired or has less than a full day remaining. A value of `-1` means no valid expiry is set.
+
 ### `dispatcharr_stream_profile_connections`
 **Type:** gauge  
 **Value:** Current connection count  
