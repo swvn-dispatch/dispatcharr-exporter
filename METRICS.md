@@ -385,15 +385,35 @@ dispatcharr_stream_fps{type="live",channel_uuid="12572661-bc4b-4937-8501-665c8a4
 **Type:** gauge  
 **Value:** Speed multiplier (e.g., 1.0 for realtime, 2.0 for 2x speed)  
 **Labels:**
-- `type` - Stream type ("live" or "vod")
+- `type` - Stream type (always "live")
 - `channel_uuid` - Channel UUID
 - `channel_number` - Channel number
 
-**Description:** Stream buffering speed multiplier indicating how fast the stream is being processed relative to real-time. Available for live channels only (VOD streams do not report this metric). Values like 1.0 indicate realtime processing, values greater than 1.0 indicate the stream is buffering faster than realtime (good), and values less than 1.0 indicate the stream is falling behind (potential buffering issues).
+**Description:** Live stream speed relative to realtime. With Advanced stream analysis enabled, this is the recent PTS/PCR media-to-wall-clock delivery rate over a window of up to 120 seconds. With it disabled, this is FFmpeg's lifetime processing speed. A value of 1.0 is realtime, values below 1.0 indicate slower delivery, and zero is a valid reading. The speed alone does not determine whether a stream is buffering: advanced analysis uses buffer debt and its configured thresholds. The metric is absent when Dispatcharr has not reported a speed.
 
 **Example:**
 ```
 dispatcharr_stream_buffering_speed{type="live",channel_uuid="12572661-bc4b-4937-8501-665c8a4ca1e1",channel_number="1001.0"} 1.02
+```
+
+#### `dispatcharr_stream_buffer_budget_seconds`
+**Type:** gauge
+
+**Value:** Remaining buffer budget in seconds
+
+**Labels:** `type` (always "live"), `channel_uuid`, `channel_number`
+
+**Description:** Remaining New Client Buffer runway reported by Dispatcharr's Advanced stream analysis. Zero means the budget is exhausted. The metric is absent when the measurement is unavailable, including when advanced analysis is disabled or has not established a measurement. When New Client Buffer is configured to zero, Dispatcharr uses a synthetic one-second budget for this display. This value is not a measure of Redis buffer size.
+
+**Example:**
+```
+dispatcharr_stream_buffer_budget_seconds{type="live",channel_uuid="12572661-bc4b-4937-8501-665c8a4ca1e1",channel_number="1001.0"} 4.2
+```
+
+For example, list channels with an exhausted reported budget:
+
+```promql
+dispatcharr_stream_buffer_budget_seconds == 0
 ```
 
 #### `dispatcharr_stream_video_bitrate_bps`

@@ -60,7 +60,7 @@ See [EXAMPLES.md](EXAMPLES.md) for sample Grafana panels and dashboards.
 
 ## Requirements
 
-- Dispatcharr v0.34.0 or later
+- Dispatcharr v0.35.0 or later
 
 ## Building from Source
 

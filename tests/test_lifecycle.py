@@ -21,6 +21,7 @@ class LifecycleTests(unittest.TestCase):
     def test_manifest_and_sections(self):
         manifest = json.loads((pathlib.Path(__file__).resolve().parents[1] / "src/plugin.json").read_text())
         self.assertEqual(manifest["manifest_version"], 2)
+        self.assertEqual(manifest["min_dispatcharr_version"], "v0.35.0")
         self.assertEqual(manifest["actions"], [])
         self.assertIn("persistent_service", manifest["capabilities"])
         self.assertIn("network_listener", manifest["capabilities"])

@@ -7,7 +7,7 @@
   "author": "sethwv",
   "help_url": "https://github.com/swvn-dispatch/dispatcharr-exporter",
   "manifest_version": 2,
-  "min_dispatcharr_version": "v0.34.0",
+  "min_dispatcharr_version": "v0.35.0",
   "capabilities": ["persistent_service", "network_listener", "proxy_internals", "user_data"],
   "actions": [],
   "repo_url": "https://github.com/swvn-dispatch/dispatcharr-exporter"

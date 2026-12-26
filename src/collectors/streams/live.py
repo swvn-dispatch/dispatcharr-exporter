@@ -46,8 +46,12 @@ def collect(context, families, totals):
 
                         def get_metadata(field, default="0"):
                             val = metadata.get(field)
+                            if val is None and isinstance(field, str):
+                                val = metadata.get(field.encode())
                             if val is None:
                                 return default
+                            if isinstance(val, bytes):
+                                return val.decode('utf-8')
                             return str(val)
 
                         active_stream_id_str = get_metadata(ChannelMetadataField.STREAM_ID, None)
@@ -82,7 +86,8 @@ def collect(context, families, totals):
                         source_fps = get_metadata(ChannelMetadataField.SOURCE_FPS, '0')
                         video_bitrate = get_metadata(ChannelMetadataField.VIDEO_BITRATE, '0')
                         ffmpeg_output_bitrate = get_metadata(ChannelMetadataField.FFMPEG_OUTPUT_BITRATE, '0')
-                        ffmpeg_speed = get_metadata(ChannelMetadataField.FFMPEG_SPEED, '0')
+                        ffmpeg_speed = get_metadata(ChannelMetadataField.FFMPEG_SPEED, None)
+                        buffer_budget = get_metadata(ChannelMetadataField.CUSHION_REMAINING, None)
 
                         total_bytes = int(get_metadata(ChannelMetadataField.TOTAL_BYTES, '0'))
                         total_mb = round(total_bytes / 1024 / 1024, 2)
@@ -187,12 +192,15 @@ def collect(context, families, totals):
                             if source_fps and source_fps != '0':
                                 families["dispatcharr_stream_fps"].add(source_fps, labels(base_labels))
 
-                            if ffmpeg_speed and ffmpeg_speed != '0':
+                            if ffmpeg_speed:
                                 try:
                                     speed_value = float(ffmpeg_speed.rstrip('x'))
                                     families["dispatcharr_stream_buffering_speed"].add(speed_value, labels(base_labels))
                                 except (ValueError, AttributeError):
                                     pass
+
+                            if buffer_budget:
+                                families["dispatcharr_stream_buffer_budget_seconds"].add(buffer_budget, labels(base_labels))
 
                             if video_bitrate and video_bitrate != '0':
                                 families["dispatcharr_stream_video_bitrate_bps"].add(float(video_bitrate) * 1000, labels(base_labels))
