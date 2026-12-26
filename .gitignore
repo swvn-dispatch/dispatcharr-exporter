@@ -141,3 +141,12 @@ README_OLD.md
 *.orig
 .github/copilot-instructions.md
 dispatcharr-exporter.code-workspace
+
+# Local Beads tracking
+.beads/
+.beads.gate.lock
+.agents/
+.codex/
+AGENTS.md
+CLAUDE.md
+
