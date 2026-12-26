@@ -1123,6 +1123,44 @@ dispatcharr_plugins{status="managed"} 2
 dispatcharr_plugin_info{key="dispatcharr_exporter",name="Dispatcharr Exporter",version="3.1.0",enabled="true",deprecated="false",is_managed="true"} 1
 ```
 
+### `dispatcharr_plugin_service_state`
+
+**Type:** gauge
+
+**Value:** Always 1, with labels `key` and `state`. States are `starting`, `running`, `stopping`, `stopped`, `failed`, `exited`, and `unknown`.
+
+**Description:** The last service state reported by Dispatcharr. Health records expire, so `unknown` can mean a plugin has no persistent service, is disabled, is prevented from starting by safe mode, or has no current usable health record. It does not mean healthy or failed. No runtime metrics are emitted when Redis is unavailable.
+
+```promql
+dispatcharr_plugin_service_state{state=~"failed|exited"}
+```
+
+### `dispatcharr_plugin_service_failures`
+
+**Type:** gauge
+
+**Value:** Failure count in the current service health record, labeled by plugin `key`. This is not a lifetime counter and may reset or disappear as leadership and records change.
+
+### `dispatcharr_plugin_service_health_timestamp_seconds`
+
+**Type:** gauge
+
+**Value:** Unix timestamp of the service health record, labeled by plugin `key`. The failures and timestamp metrics are omitted if Dispatcharr has not reported valid values.
+
+### `dispatcharr_plugin_task_history_entries`
+
+**Type:** gauge
+
+**Value:** Number of retained task history entries, labeled by plugin `key` and `status` (`running`, `ok`, `partial`, `error`, or `unknown`).
+
+**Description:** A snapshot of Dispatcharr's capped, expiring, best-effort task history, not a lifetime counter. Only statuses present in the retained history are emitted. A missing series does not establish that a task never ran or that history was successfully read. Task IDs, messages, results, and parameters are not exported.
+
+### `dispatcharr_plugin_task_history_last_started_timestamp_seconds`
+
+**Type:** gauge
+
+**Value:** Unix start timestamp of the newest retained task with a valid start time, labeled by plugin `key`. It is absent when no usable retained task is available and can disappear when history expires.
+
 ### `dispatcharr_plugin_repos`
 **Type:** gauge  
 **Value:** Plugin repository count  
