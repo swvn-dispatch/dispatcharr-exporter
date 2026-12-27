@@ -33,6 +33,19 @@ retain the values from the last successful run.
 | `dispatcharr_speedtest_download_latency_ms` | gauge | Ping latency while downloading (loaded latency, bufferbloat) in milliseconds. Omitted when Ookla does not report it. |
 | `dispatcharr_speedtest_upload_latency_ms` | gauge | Ping latency while uploading (loaded latency, bufferbloat) in milliseconds. Omitted when Ookla does not report it. |
 | `dispatcharr_speedtest_server_info` | gauge | Always `1`, with `isp`, `server_name`, `server_location`, `server_country`, and `server_host` labels. |
+| `dispatcharr_speedtest_bufferbloat_ms` | gauge | How much ping rose under load (bufferbloat) in milliseconds. |
+| `dispatcharr_speedtest_bufferbloat_grade_info` | gauge | Always `1`, with a `grade` label from `A+` to `F`. |
+| `dispatcharr_speedtest_via_vpn` | gauge | `1` when the test went through a VPN interface, `0` otherwise. |
+| `dispatcharr_speedtest_capacity_remote_viewers` | gauge | Remote viewers the upload speed can carry at Packet Slapper's **Stream bitrate** setting, keeping 20% spare. Omitted when that setting is `0`. |
+| `dispatcharr_speedtest_capacity_provider_streams` | gauge | Provider streams the download speed can carry, calculated the same way. |
+| `dispatcharr_speedtest_alert_active` | gauge | `1` while a Packet Slapper alert is active, `0` otherwise, with an `alert` label: `vpn`, `download`, `upload`, `loss`, `loaded`, `bloat`, `usual`, or `failed`. Updated after every attempt, including failed ones. |
+| `dispatcharr_speedtest_outage_active` | gauge | `1` while Packet Slapper sees the internet connection as down, `0` otherwise. Requires **Alert: outages** in Packet Slapper. Updated when an outage starts or ends, not only after a test. |
+| `dispatcharr_speedtest_outage_since_timestamp_seconds` | gauge | Unix timestamp when the outage in progress started. Omitted when there is none. |
+| `dispatcharr_speedtest_outages_last_7d` | gauge | Outages of 2 minutes or more in the last 7 days. |
+| `dispatcharr_speedtest_last_outage_duration_seconds` | gauge | Length of the latest finished outage in seconds. Omitted until there has been one. |
+| `dispatcharr_speedtest_last_outage_end_timestamp_seconds` | gauge | Unix timestamp when the latest finished outage ended. Omitted until there has been one. |
+
+The bufferbloat, VPN, capacity, alert, and outage metrics require Packet Slapper 2.7.0 or later. With older versions they are omitted.
 
 ```promql
 # Alert when the latest speedtest failed
@@ -47,6 +60,15 @@ time() - dispatcharr_speedtest_last_success_timestamp_seconds > 3 * 3600
 
 # Alert on bufferbloat: loaded ping far above idle ping
 dispatcharr_speedtest_download_latency_ms > 3 * dispatcharr_speedtest_latency_ms
+
+# Alert while the internet connection is down
+dispatcharr_speedtest_outage_active == 1
+
+# If Dispatcharr should always use a VPN: alert when the latest test did not
+dispatcharr_speedtest_via_vpn == 0
+
+# Show which Packet Slapper alerts are active
+dispatcharr_speedtest_alert_active == 1
 ```
 
 ### Stream Usage

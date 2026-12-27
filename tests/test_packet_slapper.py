@@ -114,6 +114,57 @@ class PacketSlapperTests(unittest.TestCase):
         self.assertNotIn("download_latency_ms", rendered)
         self.assertNotIn("upload_latency_ms", rendered)
 
+    def test_bufferbloat_vpn_and_room_for(self):
+        result = dict(RESULT, bufferbloat_ms=111.3, bufferbloat_grade="C", via_vpn=True,
+                      capacity_viewers=3, capacity_streams=90)
+        rendered = _scrape({"last_attempt_success": 1, "result": result})
+        self.assertIn("dispatcharr_speedtest_bufferbloat_ms 111.3", rendered)
+        self.assertIn('dispatcharr_speedtest_bufferbloat_grade_info{grade="C"} 1', rendered)
+        self.assertIn("dispatcharr_speedtest_via_vpn 1", rendered)
+        self.assertIn("dispatcharr_speedtest_capacity_remote_viewers 3", rendered)
+        self.assertIn("dispatcharr_speedtest_capacity_provider_streams 90", rendered)
+
+    def test_not_via_vpn_is_zero(self):
+        rendered = _scrape({"last_attempt_success": 1, "result": dict(RESULT, via_vpn=False)})
+        self.assertIn("dispatcharr_speedtest_via_vpn 0", rendered)
+
+    def test_alerts(self):
+        rendered = _scrape({
+            "last_attempt_success": 1,
+            "result": RESULT,
+            "alerts": {"vpn": 0, "upload": 1, "failed": 0},
+        })
+        self.assertIn("# TYPE dispatcharr_speedtest_alert_active gauge", rendered)
+        self.assertIn('dispatcharr_speedtest_alert_active{alert="upload"} 1', rendered)
+        self.assertIn('dispatcharr_speedtest_alert_active{alert="vpn"} 0', rendered)
+        self.assertIn('dispatcharr_speedtest_alert_active{alert="failed"} 0', rendered)
+
+    def test_outage_in_progress(self):
+        rendered = _scrape({"outage": {
+            "active": 1, "since_timestamp_seconds": 1761350400, "last_7d": 2,
+            "last_duration_seconds": 900, "last_end_timestamp_seconds": 1761340000,
+        }})
+        self.assertIn("dispatcharr_speedtest_outage_active 1", rendered)
+        self.assertIn("dispatcharr_speedtest_outage_since_timestamp_seconds 1761350400", rendered)
+        self.assertIn("dispatcharr_speedtest_outages_last_7d 2", rendered)
+        self.assertIn("dispatcharr_speedtest_last_outage_duration_seconds 900", rendered)
+        self.assertIn("dispatcharr_speedtest_last_outage_end_timestamp_seconds 1761340000", rendered)
+
+    def test_no_outage_yet(self):
+        rendered = _scrape({"outage": {
+            "active": 0, "since_timestamp_seconds": None, "last_7d": 0,
+            "last_duration_seconds": None, "last_end_timestamp_seconds": None,
+        }})
+        self.assertIn("dispatcharr_speedtest_outage_active 0", rendered)
+        self.assertIn("dispatcharr_speedtest_outages_last_7d 0", rendered)
+        self.assertNotIn("outage_since_timestamp_seconds", rendered)
+        self.assertNotIn("last_outage_duration_seconds", rendered)
+
+    def test_older_packet_slapper_has_none_of_the_new_metrics(self):
+        rendered = _scrape({"last_attempt_success": 1, "result": RESULT})
+        for name in ("bufferbloat", "via_vpn", "capacity_", "alert_active", "outage"):
+            self.assertNotIn(name, rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

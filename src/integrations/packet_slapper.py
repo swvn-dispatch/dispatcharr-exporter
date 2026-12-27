@@ -64,8 +64,22 @@ def collect_metrics(context, writer) -> None:
              "Latest successful ping latency while downloading (loaded latency) in milliseconds"),
             ("upload_latency_ms", "upload_latency_ms",
              "Latest successful ping latency while uploading (loaded latency) in milliseconds"),
+            ("bufferbloat_ms", "bufferbloat_ms",
+             "Latest successful rise in ping under load (bufferbloat) in milliseconds"),
+            ("via_vpn", "via_vpn", "1 when the latest successful speedtest went through a VPN interface"),
+            ("capacity_viewers", "capacity_remote_viewers",
+             "Remote viewers the latest upload speed can carry at the configured stream bitrate"),
+            ("capacity_streams", "capacity_provider_streams",
+             "Provider streams the latest download speed can carry at the configured stream bitrate"),
         ):
             writer.gauge(f"dispatcharr_speedtest_{suffix}", help_text).add(result.get(field))
+
+        grade = result.get("bufferbloat_grade")
+        if isinstance(grade, str) and grade:
+            writer.info(
+                "dispatcharr_speedtest_bufferbloat_grade_info",
+                "Bufferbloat grade (A+ to F) of the latest successful speedtest",
+            ).add([("grade", grade)])
 
         writer.info(
             "dispatcharr_speedtest_server_info",
@@ -74,6 +88,29 @@ def collect_metrics(context, writer) -> None:
             (field, result.get(field))
             for field in ("isp", "server_name", "server_location", "server_country", "server_host")
         ])
+
+    alerts = state.get("alerts")
+    if isinstance(alerts, dict):
+        family = writer.gauge(
+            "dispatcharr_speedtest_alert_active",
+            "1 while the Packet Slapper alert is active, 0 otherwise",
+        )
+        for name, active in sorted(alerts.items()):
+            if isinstance(name, str) and name:
+                family.add(active, [("alert", name)])
+
+    outage = state.get("outage")
+    if isinstance(outage, dict):
+        for field, suffix, help_text in (
+            ("active", "outage_active", "1 while Packet Slapper sees the internet connection as down"),
+            ("since_timestamp_seconds", "outage_since_timestamp_seconds",
+             "Unix timestamp when the outage in progress started"),
+            ("last_7d", "outages_last_7d", "Outages of 2 minutes or more in the last 7 days"),
+            ("last_duration_seconds", "last_outage_duration_seconds", "Length of the latest finished outage in seconds"),
+            ("last_end_timestamp_seconds", "last_outage_end_timestamp_seconds",
+             "Unix timestamp when the latest finished outage ended"),
+        ):
+            writer.gauge(f"dispatcharr_speedtest_{suffix}", help_text).add(outage.get(field))
 
     writer.separator()
 
