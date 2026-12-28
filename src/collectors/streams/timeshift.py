@@ -20,7 +20,8 @@ def collect(context, families, totals):
             if channel_id not in _ts_channel_cache:
                 try:
                     _ts_channel_cache[channel_id] = Channel.objects.select_related(
-                        'channel_group', 'logo', 'override', 'override__channel_group', 'override__logo',
+                        'channel_group', 'logo', 'epg_data', 'override', 'override__channel_group',
+                        'override__logo', 'override__epg_data',
                     ).get(id=channel_id)
                 except Exception:
                     _ts_channel_cache[channel_id] = None
@@ -132,7 +133,8 @@ def collect(context, families, totals):
                 # ── EPG programming, anchored to the requested catch-up
                 # position (not real time) ──────────────────────────
                 programme_start_raw = session.get('programme_start')
-                if programme_start_raw and channel and getattr(channel, 'epg_data', None):
+                epg_data = effective(channel, 'epg_data') if channel else None
+                if programme_start_raw and epg_data:
                     try:
                         from apps.timeshift.helpers import parse_catchup_timestamp
                         from apps.epg.models import ProgramData
@@ -144,16 +146,16 @@ def collect(context, families, totals):
                             anchor_str = anchor_dt.strftime('%m-%d-%H:%M')
 
                             current_program = ProgramData.objects.filter(
-                                epg=channel.epg_data,
+                                epg=epg_data,
                                 start_time__lte=anchor_dt,
                                 end_time__gte=anchor_dt,
                             ).first()
                             previous_program = ProgramData.objects.filter(
-                                epg=channel.epg_data,
+                                epg=epg_data,
                                 end_time__lt=anchor_dt,
                             ).order_by('-end_time').first()
                             next_program = ProgramData.objects.filter(
-                                epg=channel.epg_data,
+                                epg=epg_data,
                                 start_time__gt=anchor_dt,
                             ).order_by('start_time').first()
 
