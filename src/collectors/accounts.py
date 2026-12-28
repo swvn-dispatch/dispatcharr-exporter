@@ -1,6 +1,7 @@
 """M3U account and profile connection metrics."""
 
 import logging
+import re
 from datetime import datetime, timezone
 
 try:
@@ -118,6 +119,26 @@ def _profile_connection_counts(redis_client):
                 logger.debug("Error processing stream key for profile counting: %s", exc)
     except Exception as exc:
         logger.debug("Error calculating live channel profile connections: %s", exc)
+    try:
+        seen = set()
+        for key in redis_client.scan_iter(match="stream_profile:*"):
+            try:
+                key_text = _text(key)
+                match = re.fullmatch(r"stream_profile:([1-9]\d*):(preview|p([1-9]\d*))", key_text)
+                if not match or key_text in seen:
+                    continue
+                seen.add(key_text)
+                profile = _text(redis_client.get(key))
+                profile_id = int(profile)
+                if profile_id <= 0 or (match.group(3) and profile_id != int(match.group(3))):
+                    continue
+                counts[profile_id] = counts.get(profile_id, 0) + 1
+            except (TypeError, ValueError):
+                logger.debug("Invalid preview profile assignment: %s", key)
+            except Exception as exc:
+                logger.debug("Error processing preview profile assignment %s: %s", key, exc)
+    except Exception as exc:
+        logger.debug("Error calculating preview profile connections: %s", exc)
     try:
         for key in redis_client.scan_iter(match="vod_persistent_connection:*"):
             try:

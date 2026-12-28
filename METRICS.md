@@ -324,7 +324,7 @@ All value metrics use minimal identifying labels (`type` plus stream-specific id
 - None (total), or
 - `type` - "live", "vod", or "timeshift" (per-type breakdown)
 
-**Description:** Total number of currently active streams. Emitted as a total and per-type breakdown.
+**Description:** Total number of currently active channel, VOD, and timeshift streams. Emitted as a total and per-type breakdown. Stream previews are excluded because they have no channel assignment and do not have corresponding per-stream metrics.
 
 **Example:**
 ```
@@ -709,7 +709,7 @@ dispatcharr_stream_programming
 **Value:** Count of active client connections  
 **Labels:** None
 
-**Description:** Total number of currently active client connections across all streams.
+**Description:** Total number of currently active client connections across channel, VOD, and timeshift streams. Stream preview viewers are excluded.
 
 **Example:**
 ```
@@ -814,7 +814,7 @@ dispatcharr_client_current_transfer_rate_bps{client_id="client_1735492847123_456
 - `profile_name` - Profile name
 - `account_name` - M3U account name
 
-**Description:** Estimated current provider connections for this M3U profile. Includes live channel assignments, active VOD sessions, and timeshift pool entries with an active reservation. Multiple holds on one timeshift pool entry count once. Stream previews are not included.
+**Description:** Estimated current provider connections for this M3U profile. Includes live channel assignments, stream preview reservations, active VOD sessions, and timeshift pool entries with an active reservation. Each preview assignment and timeshift pool entry counts once, regardless of viewer or hold count. Preview reservations are counted until Dispatcharr removes their assignment keys, including delayed shutdown; stale assignment keys may temporarily overstate usage.
 
 **Example:**
 ```

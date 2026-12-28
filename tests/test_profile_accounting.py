@@ -71,6 +71,47 @@ class ProfileAccountingTests(unittest.TestCase):
                 del hashes["timeshift:pool:shared"]["hold:b"]
                 self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 1, 8: 1})
 
+    def test_preview_reservations_count_once_until_assignment_removed(self):
+        for decoded in (False, True):
+            with self.subTest(decoded=decoded):
+                values = {
+                    "channel_stream:1": "10",
+                    "stream_profile:10": "7",
+                    "stream_profile:10:preview": "7",
+                    "stream_profile:10:p7": "7",
+                    "stream_profile:10:p8": "8",
+                    "stream_profile:11:preview": "0",
+                    "stream_profile:12:preview": "invalid",
+                    "stream_profile:13:p8": "7",
+                    "stream_profile:14:p0": "7",
+                    "stream_profile:15:preview:extra": "7",
+                }
+                redis = FakeRedis(
+                    values=values,
+                    hashes={"live:channel:channel-uuid:metadata": {"m3u_profile": "7"}},
+                    sets={
+                        "live:channel:hash:clients": {"viewer-a", "viewer-b"},
+                        "live:channel:hash.p7:clients": {"viewer-c", "viewer-d"},
+                    },
+                    decode_responses=decoded,
+                )
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 3, 8: 1})
+                # A viewer disconnect or missing worker metadata does not release a slot.
+                redis.sets.clear()
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 3, 8: 1})
+                del values["stream_profile:10:preview"]
+                del values["stream_profile:10:p7"]
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 1, 8: 1})
+
+    def test_duplicate_redis_scan_does_not_double_count_preview(self):
+        class DuplicateScanRedis(FakeRedis):
+            def scan_iter(self, match="*"):
+                keys = list(super().scan_iter(match=match))
+                return iter(keys + keys)
+
+        redis = DuplicateScanRedis(values={"stream_profile:10:preview": "7"})
+        self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 1})
+
     def test_timeshift_reservation_updates_profile_connection_usage(self):
         profile = types.SimpleNamespace(
             id=7, name="Default", max_streams=4,
@@ -80,6 +121,24 @@ class ProfileAccountingTests(unittest.TestCase):
         m3u.M3UAccountProfile = MagicMock()
         m3u.M3UAccountProfile.objects.all.return_value = [profile]
         redis = FakeRedis(hashes={"timeshift:pool:session": {"profile_id": "7", "hold:a": "1"}})
+        context = types.SimpleNamespace(redis_client=redis, timestamp=100)
+        writer_class = importlib.import_module("profile_accounting_exporter.metrics.writer").MetricsWriter
+        writer = writer_class()
+        with patch.dict(sys.modules, {"apps.m3u": types.ModuleType("apps.m3u"), "apps.m3u.models": m3u}):
+            self.accounts.collect_profile_metrics(context, writer)
+        output = "\n".join(writer.drain())
+        self.assertIn('dispatcharr_profile_connections{profile_id="7",profile_name="Default",account_name="Provider"} 1', output)
+        self.assertIn('dispatcharr_profile_connection_usage{profile_id="7",profile_name="Default",account_name="Provider"} 0.25', output)
+
+    def test_preview_reservation_updates_profile_connection_usage(self):
+        profile = types.SimpleNamespace(
+            id=7, name="Default", max_streams=4,
+            m3u_account=types.SimpleNamespace(name="Provider", account_type="M3U"),
+        )
+        m3u = types.ModuleType("apps.m3u.models")
+        m3u.M3UAccountProfile = MagicMock()
+        m3u.M3UAccountProfile.objects.all.return_value = [profile]
+        redis = FakeRedis(values={"stream_profile:10:preview": "7"})
         context = types.SimpleNamespace(redis_client=redis, timestamp=100)
         writer_class = importlib.import_module("profile_accounting_exporter.metrics.writer").MetricsWriter
         writer = writer_class()
