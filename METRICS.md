@@ -288,14 +288,17 @@ dispatcharr_channel_catchup_days{channel_id="12",channel_number="101",channel_na
 
 ## Stream Metrics
 
-**Important:** All stream metrics include live channel streams, VOD streams, and catch-up (timeshift) sessions, differentiated by the `type` label:
+Stream metrics cover live channels, previews, VOD, and catch-up sessions, differentiated by the `type` label:
 - `type="live"` - Live channel streams
+- `type="preview"` - Stream preview workers
 - `type="vod"` - VOD streams
 - `type="timeshift"` - Catch-up/timeshift sessions (only present on Dispatcharr builds that include the timeshift app; `channel_uuid` is a per-session stats ID, not the real channel UUID — see `real_channel_uuid` in `dispatcharr_stream_metadata`)
 
 All types use the same base label structure:
-- `channel_uuid` - Unique stream identifier (channel UUID for live, full session_id for VOD, per-session stats ID for timeshift)
-- `channel_number` - Stream number (channel number for live/timeshift, numeric timestamp for VOD)
+- `channel_uuid` - Unique stream identifier (channel UUID for live, worker ID for previews, full session_id for VOD, per-session stats ID for timeshift)
+- `channel_number` - Channel number for live/timeshift, numeric timestamp for VOD, or `N/A` for previews
+
+Preview workers expose stream ID, name, state, and active client count. They do not expose channel-specific metrics.
 
 VOD streams include additional metadata labels:
 - `channel_name` - Content title (movie/episode name)
@@ -322,14 +325,15 @@ All value metrics use minimal identifying labels (`type` plus stream-specific id
 **Value:** Count of active streams  
 **Labels:**
 - None (total), or
-- `type` - "live", "vod", or "timeshift" (per-type breakdown)
+- `type` - "live", "preview", "vod", or "timeshift" (per-type breakdown)
 
-**Description:** Total number of currently active channel, VOD, and timeshift streams. Emitted as a total and per-type breakdown. Stream previews are excluded because they have no channel assignment and do not have corresponding per-stream metrics.
+**Description:** Total number of currently active channel, preview, VOD, and timeshift streams. Preview workers are counted individually while their metadata reports an active or starting state. Emitted as a total and per-type breakdown.
 
 **Example:**
 ```
 dispatcharr_active_streams 13
 dispatcharr_active_streams{type="live"} 8
+dispatcharr_active_streams{type="preview"} 0
 dispatcharr_active_streams{type="vod"} 4
 dispatcharr_active_streams{type="timeshift"} 1
 ```
@@ -709,7 +713,7 @@ dispatcharr_stream_programming
 **Value:** Count of active client connections  
 **Labels:** None
 
-**Description:** Total number of currently active client connections across channel, VOD, and timeshift streams. Stream preview viewers are excluded.
+**Description:** Total number of currently active client connections across channel, preview, VOD, and timeshift streams.
 
 **Example:**
 ```
@@ -720,9 +724,9 @@ dispatcharr_active_clients 15
 **Type:** gauge  
 **Value:** Always 1  
 **Labels:**
-- `type` - Connection type: `"live"`, `"vod"`, or `"timeshift"` (catch-up)
+- `type` - Connection type: `"live"`, `"preview"`, `"vod"`, or `"timeshift"` (catch-up)
 - `client_id` - Unique client connection ID
-- `channel_uuid` - Channel UUID (live), session ID (VOD), or per-session stats ID (timeshift) — matches the `channel_uuid` used for the same instance in `dispatcharr_stream_metadata`, so the two families join cleanly
+- `channel_uuid` - Channel UUID (live), preview worker ID (preview), session ID (VOD), or per-session stats ID (timeshift). Matches `dispatcharr_stream_metadata` for joins.
 - `channel_number` - Channel number
 - `ip_address` - Client IP address
 - `user_agent` - Client user agent string
@@ -732,7 +736,7 @@ dispatcharr_active_clients 15
 - `session_id` - Catch-up session ID (timeshift only)
 - `user_id`, `username` - Resolved Dispatcharr account (VOD/timeshift only)
 
-**Description:** Metadata for each connected client, across live channel playback, VOD, and catch-up (timeshift) sessions. Join with `dispatcharr_stream_metadata` on `channel_uuid` (and `type`) to get full stream metadata for any client.
+**Description:** Metadata for each connected client, across live channel playback, previews, VOD, and catch-up sessions. Join with `dispatcharr_stream_metadata` on `channel_uuid` and `type` to get stream metadata.
 
 **Example:**
 ```
@@ -897,16 +901,18 @@ dispatcharr_stream_profile_max_connections{type="live",channel_uuid="12572661-bc
 
 *Optional metrics - disabled by default via `include_client_stats` setting*
 
-**Important:** All client metrics include both live channel clients and VOD session clients, differentiated by the `type` label:
+Client metrics are differentiated by the `type` label:
 - `type="live"` - Clients streaming live channels
+- `type="preview"` - Clients viewing stream previews
 - `type="vod"` - Clients streaming VOD content
+- `type="timeshift"` - Clients viewing catch-up sessions
 
 ### `dispatcharr_active_clients`
 **Type:** gauge  
 **Value:** Client count  
 **Labels:** None
 
-**Description:** Total number of active client connections across both live and VOD streams.
+**Description:** Total number of active client connections across live, preview, VOD, and timeshift streams.
 
 **Example:**
 ```

@@ -14,12 +14,12 @@ logger = logging.getLogger(__name__)
 
 def stream_families(writer):
     families = {
-        "dispatcharr_active_streams": writer.gauge("dispatcharr_active_streams", 'Total number of active streams (live, VOD, and timeshift)'),
+        "dispatcharr_active_streams": writer.gauge("dispatcharr_active_streams", 'Total number of active streams (live, preview, VOD, and timeshift)'),
         "dispatcharr_stream_channel_number": writer.gauge("dispatcharr_stream_channel_number", 'Channel number for active stream (live only)'),
         "dispatcharr_stream_id": writer.gauge("dispatcharr_stream_id", 'Active stream ID for channel or session ID for VOD'),
         "dispatcharr_stream_index": writer.gauge("dispatcharr_stream_index", 'Active stream index for channel (0=primary, >0=fallback) (live only)'),
         "dispatcharr_stream_available_streams": writer.gauge("dispatcharr_stream_available_streams", 'Total number of streams configured for channel (live only)'),
-        "dispatcharr_stream_metadata": writer.gauge("dispatcharr_stream_metadata", 'Stream metadata (type: live/vod/timeshift, state values: active, paused, waiting_for_clients, buffering, stopping, error, unknown)'),
+        "dispatcharr_stream_metadata": writer.gauge("dispatcharr_stream_metadata", 'Stream metadata (type: live/preview/vod/timeshift, state values: active, paused, waiting_for_clients, buffering, stopping, error, unknown)'),
         "dispatcharr_stream_programming": writer.gauge("dispatcharr_stream_programming", 'Current EPG program information for active streams (live and timeshift; timeshift current_title is prefixed \"Catchup-MM-DD-HH:MM: \")'),
         "dispatcharr_stream_uptime_seconds": writer.counter("dispatcharr_stream_uptime_seconds", 'Stream uptime in seconds since stream started'),
         "dispatcharr_stream_active_clients": writer.gauge("dispatcharr_stream_active_clients", 'Number of active clients connected to stream'),

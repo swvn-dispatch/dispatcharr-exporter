@@ -1,6 +1,9 @@
 """Individual live, VOD, and timeshift client metrics."""
 
 import logging
+from uuid import UUID
+
+from .preview import preview_stream
 
 try:
     from apps.proxy.live_proxy.constants import ChannelMetadataField
@@ -31,8 +34,8 @@ def collect_client_metrics(context, writer) -> None:
 
 def _families(writer):
     return {
-        "active": writer.gauge("dispatcharr_active_clients", "Total number of active client connections (live, VOD, and timeshift)"),
-        "info": writer.info("dispatcharr_client_info", "Client connection metadata (type: live/vod/timeshift)"),
+        "active": writer.gauge("dispatcharr_active_clients", "Total number of active client connections (live, preview, VOD, and timeshift)"),
+        "info": writer.info("dispatcharr_client_info", "Client connection metadata (type: live/preview/vod/timeshift)"),
         "duration": writer.gauge("dispatcharr_client_connection_duration_seconds", "Duration of client connection in seconds"),
         "bytes": writer.counter("dispatcharr_client_bytes_sent", "Total bytes sent to client"),
         "average": writer.gauge("dispatcharr_client_avg_transfer_rate_bps", "Average transfer rate to client in bits per second"),
@@ -43,18 +46,24 @@ def _families(writer):
 def _collect_live(context, families, Channel, usernames):
     total = 0
     cursor = 0
+    seen = set()
     while True:
         cursor, keys = context.redis_client.scan(cursor, match=f"{_CHANNEL_KEY_PREFIX}:channel:*:clients", count=100)
         for set_key in keys:
             try:
                 parts = _text(set_key).split(":")
-                if len(parts) < 4:
+                if len(parts) != 4 or parts[2] in seen:
                     continue
                 channel_uuid = parts[2]
+                seen.add(channel_uuid)
                 try:
+                    UUID(channel_uuid)
                     channel = Channel.objects.get(uuid=channel_uuid)
-                except Channel.DoesNotExist:
-                    continue
+                except (Channel.DoesNotExist, ValueError):
+                    stream = preview_stream(channel_uuid)
+                    if stream is None:
+                        continue
+                    channel = None
                 client_ids = context.redis_client.smembers(set_key)
                 total += len(client_ids)
                 for raw_client_id in client_ids:
@@ -64,7 +73,7 @@ def _collect_live(context, families, Channel, usernames):
                         if not data:
                             continue
                         user_id = _field(data, "user_id", "0")
-                        labels = [("type", "live"), ("client_id", client_id), ("channel_uuid", channel_uuid), ("channel_number", getattr(channel, "channel_number", "N/A"))]
+                        labels = [("type", "live" if channel else "preview"), ("client_id", client_id), ("channel_uuid", channel_uuid), ("channel_number", getattr(channel, "channel_number", "N/A"))]
                         _write_client(
                             families, labels,
                             [("ip_address", _field(data, "ip_address", "unknown")), ("user_agent", _agent(_field(data, "user_agent", "unknown"))), ("worker_id", _field(data, "worker_id", "unknown")), ("user_id", user_id), ("username", _username(user_id, usernames))],

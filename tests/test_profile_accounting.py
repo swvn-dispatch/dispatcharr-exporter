@@ -153,12 +153,12 @@ class ProfileAccountingTests(unittest.TestCase):
             with self.subTest(decoded=decoded):
                 redis = FakeRedis(
                     hashes={
-                        "live:channel:channel-uuid:clients:one": {"user_id": "0", "output_format": "hls"},
-                        "live:channel:channel-uuid:clients:two": {"user_id": "0", "output_format": "mpegts"},
+                        "live:channel:00000000-0000-0000-0000-000000000001:clients:one": {"user_id": "0", "output_format": "hls"},
+                        "live:channel:00000000-0000-0000-0000-000000000001:clients:two": {"user_id": "0", "output_format": "mpegts"},
                         "vod_persistent_connection:active": {"active_streams": "2"},
                         "vod_persistent_connection:idle": {"active_streams": "0"},
                     },
-                    sets={"live:channel:channel-uuid:clients": {"one", "two"}},
+                    sets={"live:channel:00000000-0000-0000-0000-000000000001:clients": {"one", "two"}},
                     decode_responses=decoded,
                 )
                 context = types.SimpleNamespace(
