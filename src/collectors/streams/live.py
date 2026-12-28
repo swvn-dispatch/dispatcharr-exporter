@@ -167,6 +167,14 @@ def collect(context, families, totals):
                                 ("channel_number", channel_number),
                             ]
                             collect_audio(families, base_labels, metadata)
+                            stream_stats = getattr(stream, "stream_stats", None)
+                            if isinstance(stream_stats, dict):
+                                prebuffer = stream_stats.get("join_prebuffer_seconds")
+                                try:
+                                    if not isinstance(prebuffer, bool) and float(prebuffer) >= 0:
+                                        families["dispatcharr_stream_join_prebuffer_seconds"].add(prebuffer, labels(base_labels))
+                                except (TypeError, ValueError, OverflowError):
+                                    pass
 
                             try:
                                 channel_number_value = float(channel_number)

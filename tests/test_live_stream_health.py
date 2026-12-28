@@ -32,11 +32,13 @@ class LiveStreamHealthTests(unittest.TestCase):
         channel.streams.count.return_value = 1
         self.channel = channel
         stream = types.SimpleNamespace(name="Stream", m3u_account=None)
+        self.stream = stream
         channels = types.ModuleType("apps.channels.models")
         channels.Channel = MagicMock()
         channels.Channel.objects.select_related.return_value.get.return_value = channel
         channels.Channel.DoesNotExist = type("ChannelDoesNotExist", (Exception,), {})
         channels.Stream = MagicMock()
+        self.stream_model = channels.Stream
         channels.Stream.objects.select_related.return_value.get.return_value = stream
         channels.Stream.DoesNotExist = type("StreamDoesNotExist", (Exception,), {})
         channels.ChannelStream = MagicMock()
@@ -109,6 +111,32 @@ class LiveStreamHealthTests(unittest.TestCase):
                 self.assertIn('track="index:1"} 6', output)
                 self.assertIn('track="index:1"} 192000', output)
                 self.assertIn('track="index:1"} 48000', output)
+
+    def test_join_prebuffer_observation_validity_and_persistence(self):
+        sample = 'dispatcharr_stream_join_prebuffer_seconds{type="live",channel_uuid="channel-uuid",channel_number="42"}'
+        for value, expected in ((0, "0"), (12.5, "12.5"), ("2.5", "2.5")):
+            with self.subTest(value=value):
+                self.stream.stream_stats = {"join_prebuffer_seconds": value}
+                self.assertIn(f"{sample} {expected}", self.collect({}))
+                self.assertIn(f"{sample} {expected}", self.collect({"state": "buffering"}))
+        for stats in (None, {}, [], {"join_prebuffer_seconds": None},
+                      {"join_prebuffer_seconds": ""}, {"join_prebuffer_seconds": "invalid"},
+                      {"join_prebuffer_seconds": float("nan")}, {"join_prebuffer_seconds": float("inf")},
+                      {"join_prebuffer_seconds": -1}, {"join_prebuffer_seconds": True}):
+            with self.subTest(stats=stats):
+                self.stream.stream_stats = stats
+                output = self.collect({})
+                self.assertNotIn("dispatcharr_stream_join_prebuffer_seconds", output)
+                self.assertIn("dispatcharr_stream_metadata", output)
+
+    def test_join_prebuffer_follows_active_stream_switch(self):
+        first = types.SimpleNamespace(name="First", m3u_account=None, stream_stats={"join_prebuffer_seconds": 5})
+        second = types.SimpleNamespace(name="Second", m3u_account=None, stream_stats={"join_prebuffer_seconds": 9})
+        lookup = self.stream_model.objects.select_related.return_value.get
+        lookup.side_effect = lambda id: {7: first, 8: second}[id]
+        self.assertIn('channel_number="42"} 5', self.collect({}))
+        self.assertIn('channel_number="42"} 9', self.collect({"stream_id": "8"}))
+        self.assertEqual([call.kwargs["id"] for call in lookup.call_args_list], [7, 8])
 
     def test_overridden_channel_labels_logo_and_epg_mapping(self):
         raw_epg = object()

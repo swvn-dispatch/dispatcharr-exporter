@@ -31,6 +31,7 @@ def stream_families(writer):
         "dispatcharr_stream_fps": writer.gauge("dispatcharr_stream_fps", 'Stream frames per second'),
         "dispatcharr_stream_buffering_speed": writer.gauge("dispatcharr_stream_buffering_speed", 'Live stream delivery speed multiplier (1.0 = realtime); source depends on advanced stream analysis'),
         "dispatcharr_stream_buffer_budget_seconds": writer.gauge("dispatcharr_stream_buffer_budget_seconds", 'Remaining live stream buffer budget in seconds (advanced stream analysis only)'),
+        "dispatcharr_stream_join_prebuffer_seconds": writer.gauge("dispatcharr_stream_join_prebuffer_seconds", 'Last observed provider join prebuffer for the active source, in seconds'),
         "dispatcharr_stream_profile_connections": writer.gauge("dispatcharr_stream_profile_connections", 'Current connections for the M3U profile used by this stream'),
         "dispatcharr_stream_profile_max_connections": writer.gauge("dispatcharr_stream_profile_max_connections", 'Maximum connections allowed for the M3U profile'),
         "dispatcharr_stream_audio_track_info": writer.info("dispatcharr_stream_audio_track_info", "Audio track codec and language"),

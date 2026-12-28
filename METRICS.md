@@ -443,6 +443,19 @@ For example, list channels with an exhausted reported budget:
 dispatcharr_stream_buffer_budget_seconds == 0
 ```
 
+#### `dispatcharr_stream_join_prebuffer_seconds`
+**Type:** gauge
+
+**Value:** Last observed provider join prebuffer in seconds
+
+**Labels:** `type` (always "live"), `channel_uuid`, `channel_number`
+
+**Description:** The last join burst measurement or adopted observation persisted by Dispatcharr for the channel's active source. It is not the current buffer budget and can predate the current session. It remains visible across scrapes while the source is active and the stored observation exists; switching sources changes the reported observation, and removing the stored value or stopping the channel removes the sample. Missing, negative, malformed, and non-finite values are omitted; zero is reported. No observation age is inferred from the shared stream statistics timestamp.
+
+```promql
+dispatcharr_stream_join_prebuffer_seconds
+```
+
 #### `dispatcharr_stream_video_bitrate_bps`
 **Type:** gauge  
 **Value:** Bitrate in bits per second  
