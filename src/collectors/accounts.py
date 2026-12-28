@@ -110,7 +110,7 @@ def _profile_connection_counts(redis_client):
                 channel_id = _text(key).split(":", 1)[1]
                 channel = Channel.objects.get(id=int(channel_id))
                 metadata = redis_client.hgetall(f"{_CHANNEL_KEY_PREFIX}:channel:{channel.uuid}:metadata") or {}
-                profile = metadata.get(ChannelMetadataField.M3U_PROFILE)
+                profile = _field(metadata, ChannelMetadataField.M3U_PROFILE)
                 if profile and _text(profile) != "0":
                     profile_id = int(profile)
                     counts[profile_id] = counts.get(profile_id, 0) + 1
