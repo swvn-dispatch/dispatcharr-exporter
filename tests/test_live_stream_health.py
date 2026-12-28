@@ -30,6 +30,7 @@ class LiveStreamHealthTests(unittest.TestCase):
             get_stream_profile=lambda: None,
         )
         channel.streams.count.return_value = 1
+        self.channel = channel
         stream = types.SimpleNamespace(name="Stream", m3u_account=None)
         channels = types.ModuleType("apps.channels.models")
         channels.Channel = MagicMock()
@@ -95,6 +96,41 @@ class LiveStreamHealthTests(unittest.TestCase):
     def test_budget_disappears_when_upstream_stops_reporting_it(self):
         self.assertIn("dispatcharr_stream_buffer_budget_seconds", self.collect({"cushion_remaining": "6"}))
         self.assertNotIn("dispatcharr_stream_buffer_budget_seconds", self.collect({"ffmpeg_speed": "1"}))
+
+    def test_overridden_channel_labels_logo_and_epg_mapping(self):
+        raw_epg = object()
+        override_epg = object()
+        self.channel.epg_data = raw_epg
+        self.channel.override = types.SimpleNamespace(
+            name="Override", channel_number=0, channel_group=types.SimpleNamespace(name="Radio"),
+            logo=types.SimpleNamespace(id=99), epg_data=override_epg,
+        )
+        models = types.ModuleType("apps.epg.models")
+        models.ProgramData = MagicMock()
+        models.ProgramData.objects.filter.return_value.first.return_value = None
+        models.ProgramData.objects.filter.return_value.order_by.return_value.first.return_value = None
+        timezone = types.ModuleType("django.utils.timezone")
+        timezone.now = lambda: 100
+        with patch.dict(sys.modules, {
+            "apps.epg": types.ModuleType("apps.epg"),
+            "apps.epg.models": models,
+            "django": types.ModuleType("django"),
+            "django.utils": types.ModuleType("django.utils"),
+            "django.utils.timezone": timezone,
+        }):
+            output = self.collect({})
+            self.channel.override.epg_data = None
+            self.collect({})
+        self.assertIn('channel_number="0"', output)
+        self.assertIn('channel_name="Override"', output)
+        self.assertIn('channel_group="Radio"', output)
+        self.assertIn('logo_url="/api/channels/logos/99/cache/"', output)
+        calls = models.ProgramData.objects.filter.call_args_list
+        self.assertEqual(len(calls), 6)
+        for call in calls[:3]:
+            self.assertIs(call.kwargs["epg"], override_epg)
+        for call in calls[3:]:
+            self.assertIs(call.kwargs["epg"], raw_epg)
 
 
 if __name__ == "__main__":

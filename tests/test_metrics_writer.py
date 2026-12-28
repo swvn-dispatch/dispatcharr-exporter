@@ -32,6 +32,11 @@ MetricsWriter = _load_writer()
 
 
 class MetricsWriterTests(unittest.TestCase):
+    def test_zero_false_and_missing_label_values_are_distinct(self):
+        writer = MetricsWriter()
+        writer.gauge("labels", "Labels").add(1, [("zero", 0), ("flag", False), ("missing", None)])
+        self.assertIn('labels{zero="0",flag="False",missing=""} 1', writer.drain())
+
     def test_gauge_declares_once_and_preserves_ordered_labels(self):
         writer = MetricsWriter()
         gauge = writer.gauge("example_gauge", "Example gauge")

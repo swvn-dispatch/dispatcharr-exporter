@@ -247,7 +247,7 @@ dispatcharr_channel_groups 15
 - `catchup_enabled` - Whether catch-up (timeshift) is enabled (`"true"`/`"false"`; always `"false"` on Dispatcharr builds without the timeshift app)
 - `hidden_from_output` - Whether the channel is hidden from HDHR/M3U/EPG/XC output (`"true"`/`"false"`)
 
-**Description:** Static per-channel configuration, emitted for every channel.
+**Description:** Static per-channel configuration, emitted for every channel. Name, number, group, and TVG ID reflect user overrides when set.
 
 **Example:**
 ```

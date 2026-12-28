@@ -3,6 +3,7 @@
 import logging
 from uuid import UUID
 
+from .channel_values import effective
 from .preview import preview_stream
 
 try:
@@ -58,7 +59,7 @@ def _collect_live(context, families, Channel, usernames):
                 seen.add(channel_uuid)
                 try:
                     UUID(channel_uuid)
-                    channel = Channel.objects.get(uuid=channel_uuid)
+                    channel = Channel.objects.select_related("override").get(uuid=channel_uuid)
                 except (Channel.DoesNotExist, ValueError):
                     stream = preview_stream(channel_uuid)
                     if stream is None:
@@ -73,7 +74,7 @@ def _collect_live(context, families, Channel, usernames):
                         if not data:
                             continue
                         user_id = _field(data, "user_id", "0")
-                        labels = [("type", "live" if channel else "preview"), ("client_id", client_id), ("channel_uuid", channel_uuid), ("channel_number", getattr(channel, "channel_number", "N/A"))]
+                        labels = [("type", "live" if channel else "preview"), ("client_id", client_id), ("channel_uuid", channel_uuid), ("channel_number", effective(channel, "channel_number", "N/A") if channel else "N/A")]
                         _write_client(
                             families, labels,
                             [("ip_address", _field(data, "ip_address", "unknown")), ("user_agent", _agent(_field(data, "user_agent", "unknown"))), ("worker_id", _field(data, "worker_id", "unknown")), ("user_id", user_id), ("username", _username(user_id, usernames))],
@@ -130,7 +131,8 @@ def _collect_timeshift(context, families, Channel):
     def channel_number(channel_id):
         if channel_id not in cache:
             try:
-                cache[channel_id] = Channel.objects.get(id=channel_id).channel_number
+                channel = Channel.objects.select_related("override").get(id=channel_id)
+                cache[channel_id] = effective(channel, "channel_number", "N/A")
             except Exception:
                 cache[channel_id] = "N/A"
         return cache[channel_id]

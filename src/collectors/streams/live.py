@@ -2,6 +2,7 @@
 
 import logging
 
+from ..channel_values import effective
 from .shared import CHANNEL_KEY_PREFIX, ChannelMetadataField, labels
 
 logger = logging.getLogger(__name__)
@@ -25,15 +26,20 @@ def collect(context, families, totals):
                     stream_id = int(stream_id.decode('utf-8') if isinstance(stream_id, bytes) else stream_id)
 
                     try:
-                        channel = Channel.objects.select_related('logo', 'channel_group').get(id=int(channel_id))
+                        channel = Channel.objects.select_related(
+                            'logo', 'channel_group', 'epg_data', 'override',
+                            'override__logo', 'override__channel_group', 'override__epg_data',
+                        ).get(id=int(channel_id))
                         channel_uuid = str(channel.uuid)
-                        channel_name = channel.name
-                        channel_number = getattr(channel, 'channel_number', 'N/A')
-                        channel_group = channel.channel_group.name if channel.channel_group else "none"
+                        channel_name = effective(channel, 'name')
+                        channel_number = effective(channel, 'channel_number', 'N/A')
+                        group = effective(channel, 'channel_group')
+                        channel_group = group.name if group else "none"
 
                         logo_url = ""
-                        if hasattr(channel, 'logo') and channel.logo:
-                            logo_path = f"/api/channels/logos/{channel.logo.id}/cache/"
+                        logo = effective(channel, 'logo')
+                        if logo:
+                            logo_path = f"/api/channels/logos/{logo.id}/cache/"
                             base_url = settings.get('base_url', '').strip()
                             if base_url:
                                 logo_url = f"{base_url.rstrip('/')}{logo_path}"
@@ -220,7 +226,8 @@ def collect(context, families, totals):
                             families["dispatcharr_stream_metadata"].add(1, labels(metadata_labels))
 
                             # EPG program data
-                            if hasattr(channel, 'epg_data') and channel.epg_data:
+                            epg_data = effective(channel, 'epg_data')
+                            if epg_data:
                                 try:
                                     from apps.epg.models import ProgramData
                                     from django.utils import timezone as django_timezone
@@ -228,16 +235,16 @@ def collect(context, families, totals):
                                     now = django_timezone.now()
 
                                     current_program = ProgramData.objects.filter(
-                                        epg=channel.epg_data,
+                                        epg=epg_data,
                                         start_time__lte=now,
                                         end_time__gte=now,
                                     ).first()
                                     previous_program = ProgramData.objects.filter(
-                                        epg=channel.epg_data,
+                                        epg=epg_data,
                                         end_time__lt=now,
                                     ).order_by('-end_time').first()
                                     next_program = ProgramData.objects.filter(
-                                        epg=channel.epg_data,
+                                        epg=epg_data,
                                         start_time__gt=now,
                                     ).order_by('start_time').first()
 

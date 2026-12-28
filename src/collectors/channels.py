@@ -2,6 +2,8 @@
 
 import logging
 
+from .channel_values import effective
+
 logger = logging.getLogger(__name__)
 
 
@@ -27,7 +29,7 @@ def _collect_channel_info_metrics(Channel, writer) -> None:
     from django.db.models import Count
 
     try:
-        channels = Channel.objects.select_related("channel_group").annotate(
+        channels = Channel.objects.select_related("channel_group", "override", "override__channel_group").annotate(
             source_count=Count("streams"),
         ).order_by("channel_number")
         if not channels.exists():
@@ -47,18 +49,19 @@ def _collect_channel_info_metrics(Channel, writer) -> None:
         )
 
         for channel in channels:
-            channel_group_name = channel.channel_group.name if channel.channel_group else ""
+            group = effective(channel, "channel_group")
+            channel_group_name = group.name if group else ""
             catchup_enabled = getattr(channel, "is_catchup", False)
             catchup_days = getattr(channel, "catchup_days", 0) or 0
             base_labels = [
                 ("channel_id", channel.id),
-                ("channel_number", channel.channel_number),
-                ("channel_name", channel.name),
+                ("channel_number", effective(channel, "channel_number")),
+                ("channel_name", effective(channel, "name")),
             ]
             channel_info.add(base_labels + [
                 ("uuid", channel.uuid),
                 ("channel_group", channel_group_name),
-                ("tvg_id", channel.tvg_id),
+                ("tvg_id", effective(channel, "tvg_id")),
                 ("catchup_enabled", str(bool(catchup_enabled)).lower()),
                 ("hidden_from_output", str(bool(getattr(channel, "hidden_from_output", False))).lower()),
             ])

@@ -13,7 +13,7 @@ def escape_label(value) -> str:
     breaks. Carriage returns are normalized to newlines because the Prometheus
     text format has no standalone carriage-return escape sequence.
     """
-    if not value:
+    if value is None:
         return ""
     return str(value).replace('\\', '\\\\').replace('"', '\\"').replace('\r', '\\n').replace('\n', '\\n')
 

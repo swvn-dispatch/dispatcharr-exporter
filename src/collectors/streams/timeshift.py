@@ -2,6 +2,7 @@
 
 import logging
 
+from ..channel_values import effective
 from .shared import CHANNEL_KEY_PREFIX, ChannelMetadataField, labels
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,9 @@ def collect(context, families, totals):
         def _resolve_ts_channel(channel_id):
             if channel_id not in _ts_channel_cache:
                 try:
-                    _ts_channel_cache[channel_id] = Channel.objects.select_related('channel_group', 'logo').get(id=channel_id)
+                    _ts_channel_cache[channel_id] = Channel.objects.select_related(
+                        'channel_group', 'logo', 'override', 'override__channel_group', 'override__logo',
+                    ).get(id=channel_id)
                 except Exception:
                     _ts_channel_cache[channel_id] = None
             return _ts_channel_cache[channel_id]
@@ -29,19 +32,21 @@ def collect(context, families, totals):
 
                 channel_id = session.get('channel_id')
                 channel = _resolve_ts_channel(channel_id)
-                channel_number = getattr(channel, 'channel_number', 'N/A') if channel else 'N/A'
-                channel_group = channel.channel_group.name if channel and channel.channel_group else 'none'
+                channel_number = effective(channel, 'channel_number', 'N/A') if channel else 'N/A'
+                group = effective(channel, 'channel_group') if channel else None
+                channel_group = group.name if group else 'none'
 
                 logo_url = ""
-                if channel and getattr(channel, 'logo', None):
-                    logo_path = f"/api/channels/logos/{channel.logo.id}/cache/"
+                logo = effective(channel, 'logo') if channel else None
+                if logo:
+                    logo_path = f"/api/channels/logos/{logo.id}/cache/"
                     base_url = (settings or {}).get('base_url', '').strip()
                     logo_url = f"{base_url.rstrip('/')}{logo_path}" if base_url else logo_path
 
                 stats_channel_id = session.get('stats_channel_id', '')
                 real_channel_uuid = session.get('channel_uuid', '')
                 session_id = session.get('session_id', '')
-                channel_name = session.get('channel_name', 'Catch-up')
+                channel_name = effective(channel, 'name') if channel else session.get('channel_name', 'Catch-up')
 
                 base_labels = [
                     ("type", "timeshift"),
