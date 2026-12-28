@@ -32,6 +32,7 @@ class ProfileAccountingTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.accounts = importlib.import_module("profile_accounting_exporter.collectors.accounts")
+        self.clients = importlib.import_module("profile_accounting_exporter.collectors.clients")
 
     def test_live_and_active_vod_are_counted_once_per_key(self):
         for decoded in (False, True):
@@ -48,6 +49,36 @@ class ProfileAccountingTests(unittest.TestCase):
                     decode_responses=decoded,
                 )
                 self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 2})
+
+    def test_client_totals_keep_live_vod_and_timeshift_distinct(self):
+        for decoded in (False, True):
+            with self.subTest(decoded=decoded):
+                redis = FakeRedis(
+                    hashes={
+                        "live:channel:channel-uuid:clients:one": {"user_id": "0", "output_format": "hls"},
+                        "live:channel:channel-uuid:clients:two": {"user_id": "0", "output_format": "mpegts"},
+                        "vod_persistent_connection:active": {"active_streams": "2"},
+                        "vod_persistent_connection:idle": {"active_streams": "0"},
+                    },
+                    sets={"live:channel:channel-uuid:clients": {"one", "two"}},
+                    decode_responses=decoded,
+                )
+                context = types.SimpleNamespace(
+                    redis_client=redis, timestamp=100,
+                    timeshift_data={"timeshift_sessions": [{
+                        "channel_id": 1, "stats_channel_id": "catchup",
+                        "connections": [{"client_id": "a"}, {"client_id": "b"}],
+                    }]},
+                )
+                channel = MagicMock()
+                channel.objects.get.return_value.channel_number = 42
+                families = {name: MagicMock() for name in
+                            ("info", "duration", "bytes", "average", "current")}
+                live = self.clients._collect_live(context, families, channel, {})
+                vod = self.clients._collect_vod(context, families, {})
+                timeshift = self.clients._collect_timeshift(context, families, channel)
+                self.assertEqual((live, vod, timeshift), (2, 1, 2))
+                self.assertEqual(families["info"].add.call_count, 5)
 
 
 if __name__ == "__main__":
