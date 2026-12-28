@@ -1,6 +1,7 @@
 """Manifest, settings, and managed service regression tests."""
 
 import json
+import importlib
 import pathlib
 import sys
 import threading
@@ -60,6 +61,32 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         plugin.stop(context)
         self.assertIsNone(plugin.server)
+
+    def test_startup_does_not_perform_exporter_version_check(self):
+        old_version = types.ModuleType("version")
+        old_version.__version__ = "0.1.0"
+        old_version.__timestamp__ = None
+        plugin = Plugin()
+        calls = []
+        with patch.dict(sys.modules, {"version": old_version}):
+            plugin.on_leader_acquired({"settings": {}, "start_service": lambda target, name: calls.append(name)})
+        self.assertEqual(calls, ["metrics"])
+        self.assertIsNotNone(plugin.server)
+
+    def test_dispatcharr_version_reporting_is_preserved(self):
+        package = types.ModuleType("src")
+        package.__path__ = [str(pathlib.Path(__file__).resolve().parents[1] / "src")]
+        collectors = types.ModuleType("src.collectors")
+        collectors.__path__ = [str(pathlib.Path(__file__).resolve().parents[1] / "src/collectors")]
+        version = types.ModuleType("version")
+        version.__version__ = "0.35.1"
+        version.__timestamp__ = None
+        with patch.dict(sys.modules, {"src": package, "src.collectors": collectors, "version": version}):
+            exporter = importlib.import_module("src.collectors.exporter")
+            from src.metrics.writer import MetricsWriter
+            writer = MetricsWriter()
+            exporter.collect_exporter_metrics(types.SimpleNamespace(settings={}), writer)
+        self.assertIn('dispatcharr_info{version="0.35.1"} 1', writer.drain())
 
     def test_registration_failure_and_snapshot_fallback(self):
         plugin = Plugin()

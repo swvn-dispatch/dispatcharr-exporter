@@ -62,6 +62,11 @@ See [EXAMPLES.md](EXAMPLES.md) for sample Grafana panels and dashboards.
 
 - Dispatcharr v0.35.0 or later
 
+The plugin declares this minimum in `plugin.json`. Dispatcharr's managed
+repository installer checks the version constraint supplied by the repository
+client. Manual installations must verify compatibility themselves; the
+exporter does not perform a separate startup version check.
+
 ## Building from Source
 
 ```bash
