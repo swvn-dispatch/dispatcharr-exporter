@@ -3,6 +3,7 @@
 import logging
 
 from ..channel_values import effective
+from .audio import collect_audio
 from .shared import CHANNEL_KEY_PREFIX, ChannelMetadataField, labels
 
 logger = logging.getLogger(__name__)
@@ -165,6 +166,7 @@ def collect(context, families, totals):
                                 ("channel_uuid", channel_uuid),
                                 ("channel_number", channel_number),
                             ]
+                            collect_audio(families, base_labels, metadata)
 
                             try:
                                 channel_number_value = float(channel_number)

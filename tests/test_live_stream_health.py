@@ -97,6 +97,19 @@ class LiveStreamHealthTests(unittest.TestCase):
         self.assertIn("dispatcharr_stream_buffer_budget_seconds", self.collect({"cushion_remaining": "6"}))
         self.assertNotIn("dispatcharr_stream_buffer_budget_seconds", self.collect({"ffmpeg_speed": "1"}))
 
+    def test_audio_tracks_from_byte_and_decoded_live_metadata(self):
+        fields = {
+            "audio_streams": '[{"index":1,"audio_codec":"AAC","audio_language":"ENG",'
+                             '"audio_channels":"5.1","audio_bitrate":192,"sample_rate":48000}]'
+        }
+        for decoded in (False, True):
+            with self.subTest(decoded=decoded):
+                output = self.collect(fields, decoded)
+                self.assertIn('track="index:1",codec="aac",language="eng"} 1', output)
+                self.assertIn('track="index:1"} 6', output)
+                self.assertIn('track="index:1"} 192000', output)
+                self.assertIn('track="index:1"} 48000', output)
+
     def test_overridden_channel_labels_logo_and_epg_mapping(self):
         raw_epg = object()
         override_epg = object()

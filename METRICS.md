@@ -338,6 +338,29 @@ dispatcharr_active_streams{type="vod"} 4
 dispatcharr_active_streams{type="timeshift"} 1
 ```
 
+#### Audio track metrics
+
+Live and timeshift streams expose the following metrics when Dispatcharr reports audio metadata:
+
+- `dispatcharr_stream_audio_track_info` is an info gauge with `codec` and `language` labels.
+- `dispatcharr_stream_audio_channels` is the number of audio channels when the layout can be resolved.
+- `dispatcharr_stream_audio_bitrate_bps` is the reported bitrate in bits per second.
+- `dispatcharr_stream_audio_sample_rate_hz` is the reported sample rate in hertz.
+
+Each metric has `type`, `channel_uuid`, `channel_number`, and `track` labels. The `track` selector uses Dispatcharr's stream index, then PID, then the track's list position. Position-based selectors can change when the list order changes. At most 32 tracks are emitted per stream. Codec and two- or three-letter language labels are lowercased; unrecognized languages become `und` and invalid codecs become `unknown`. The exporter does not include arbitrary upstream track fields. Legacy flat audio fields produce one position-based track when no usable list is available. Unavailable or invalid numeric values are omitted, and VOD audio is not inferred.
+
+For a dashboard table showing audio tracks and languages:
+
+```promql
+dispatcharr_stream_audio_track_info{type=~"live|timeshift"}
+```
+
+For a panel showing track bitrate in kilobits per second:
+
+```promql
+dispatcharr_stream_audio_bitrate_bps / 1000
+```
+
 #### `dispatcharr_stream_uptime_seconds`
 **Type:** counter  
 **Value:** Seconds since stream started  

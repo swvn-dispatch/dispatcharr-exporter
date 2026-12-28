@@ -33,6 +33,10 @@ def stream_families(writer):
         "dispatcharr_stream_buffer_budget_seconds": writer.gauge("dispatcharr_stream_buffer_budget_seconds", 'Remaining live stream buffer budget in seconds (advanced stream analysis only)'),
         "dispatcharr_stream_profile_connections": writer.gauge("dispatcharr_stream_profile_connections", 'Current connections for the M3U profile used by this stream'),
         "dispatcharr_stream_profile_max_connections": writer.gauge("dispatcharr_stream_profile_max_connections", 'Maximum connections allowed for the M3U profile'),
+        "dispatcharr_stream_audio_track_info": writer.info("dispatcharr_stream_audio_track_info", "Audio track codec and language"),
+        "dispatcharr_stream_audio_channels": writer.gauge("dispatcharr_stream_audio_channels", "Audio track channel count"),
+        "dispatcharr_stream_audio_bitrate_bps": writer.gauge("dispatcharr_stream_audio_bitrate_bps", "Audio track bitrate in bits per second"),
+        "dispatcharr_stream_audio_sample_rate_hz": writer.gauge("dispatcharr_stream_audio_sample_rate_hz", "Audio track sample rate in hertz"),
     }
     return families
 
