@@ -44,11 +44,50 @@ class ProfileAccountingTests(unittest.TestCase):
                         "vod_persistent_connection:active": {"m3u_profile_id": "7", "active_streams": "2"},
                         "vod_persistent_connection:idle": {"m3u_profile_id": "7", "active_streams": "0"},
                         "vod_persistent_connection:missing": {"active_streams": "1"},
+                        "timeshift:pool:session": {"profile_id": "7", "hold:one": "1"},
                     },
                     sets={"live:channel:channel-uuid:clients": {"one", "two"}},
                     decode_responses=decoded,
                 )
-                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 2})
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 3})
+
+    def test_timeshift_counts_reserved_pool_entries_not_holds_or_idle_entries(self):
+        for decoded in (False, True):
+            with self.subTest(decoded=decoded):
+                hashes = {
+                    "timeshift:pool:shared": {"profile_id": "7", "hold:a": "1", "hold:b": "1"},
+                    "timeshift:pool:other": {"profile_id": "8", "hold:c": "1"},
+                    "timeshift:pool:idle": {"profile_id": "7"},
+                    "timeshift:pool:old-active": {"profile_id": "7", "busy": "1"},
+                    "timeshift:pool:old-idle": {"profile_id": "7", "busy": "0"},
+                    "timeshift:pool:missing": {"hold:a": "1"},
+                    "timeshift:pool:invalid": {"profile_id": "invalid", "hold:a": "1"},
+                    "timeshift:pool:shared:lock": {"profile_id": "7", "hold:a": "1"},
+                }
+                redis = FakeRedis(hashes=hashes, decode_responses=decoded)
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 2, 8: 1})
+                del hashes["timeshift:pool:shared"]["hold:a"]
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 2, 8: 1})
+                del hashes["timeshift:pool:shared"]["hold:b"]
+                self.assertEqual(self.accounts._profile_connection_counts(redis), {7: 1, 8: 1})
+
+    def test_timeshift_reservation_updates_profile_connection_usage(self):
+        profile = types.SimpleNamespace(
+            id=7, name="Default", max_streams=4,
+            m3u_account=types.SimpleNamespace(name="Provider", account_type="M3U"),
+        )
+        m3u = types.ModuleType("apps.m3u.models")
+        m3u.M3UAccountProfile = MagicMock()
+        m3u.M3UAccountProfile.objects.all.return_value = [profile]
+        redis = FakeRedis(hashes={"timeshift:pool:session": {"profile_id": "7", "hold:a": "1"}})
+        context = types.SimpleNamespace(redis_client=redis, timestamp=100)
+        writer_class = importlib.import_module("profile_accounting_exporter.metrics.writer").MetricsWriter
+        writer = writer_class()
+        with patch.dict(sys.modules, {"apps.m3u": types.ModuleType("apps.m3u"), "apps.m3u.models": m3u}):
+            self.accounts.collect_profile_metrics(context, writer)
+        output = "\n".join(writer.drain())
+        self.assertIn('dispatcharr_profile_connections{profile_id="7",profile_name="Default",account_name="Provider"} 1', output)
+        self.assertIn('dispatcharr_profile_connection_usage{profile_id="7",profile_name="Default",account_name="Provider"} 0.25', output)
 
     def test_client_totals_keep_live_vod_and_timeshift_distinct(self):
         for decoded in (False, True):

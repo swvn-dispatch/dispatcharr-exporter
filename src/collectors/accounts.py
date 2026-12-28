@@ -130,6 +130,26 @@ def _profile_connection_counts(redis_client):
                 logger.debug("Error processing VOD connection key for profile counting: %s", exc)
     except Exception as exc:
         logger.debug("Error calculating VOD profile connections: %s", exc)
+    try:
+        for key in redis_client.scan_iter(match="timeshift:pool:*"):
+            try:
+                # Pool locks share the prefix but are not session hashes.
+                if _text(key).count(":") != 2:
+                    continue
+                data = redis_client.hgetall(key) or {}
+                profile = _field(data, "profile_id")
+                active = any(_text(field).startswith("hold:") for field in data)
+                # Dispatcharr 0.34 used a busy flag instead of hold tokens.
+                if not active:
+                    active = _field(data, "busy") == "1"
+                if profile and active:
+                    profile_id = int(profile)
+                    if profile_id > 0:
+                        counts[profile_id] = counts.get(profile_id, 0) + 1
+            except Exception as exc:
+                logger.debug("Error processing timeshift pool key for profile counting: %s", exc)
+    except Exception as exc:
+        logger.debug("Error calculating timeshift profile connections: %s", exc)
     return counts
 
 

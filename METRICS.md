@@ -814,7 +814,7 @@ dispatcharr_client_current_transfer_rate_bps{client_id="client_1735492847123_456
 - `profile_name` - Profile name
 - `account_name` - M3U account name
 
-**Description:** Current number of connections for this M3U profile.
+**Description:** Estimated current provider connections for this M3U profile. Includes live channel assignments, active VOD sessions, and timeshift pool entries with an active reservation. Multiple holds on one timeshift pool entry count once. Stream previews are not included.
 
 **Example:**
 ```
